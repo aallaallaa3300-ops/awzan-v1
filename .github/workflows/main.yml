@@ -1,0 +1,56 @@
+name: Build Awzan APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: |
+          mkdir -p build_src
+          ZIP_FILE=$(ls -1 *.zip | head -n 1)
+          unzip -q -o "$ZIP_FILE" -d build_src
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Generate Keystore
+        working-directory: build_src
+        run: |
+          keytool -genkeypair -v \
+            -keystore app/awzan-release.jks \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -alias awzan \
+            -storepass awzan2026release \
+            -keypass awzan2026release \
+            -dname "CN=Awzan, OU=Education, O=Awzan, L=AlGhaydah, C=YE"
+
+      - name: Build Release APK
+        working-directory: build_src
+        run: gradle assembleRelease --no-daemon
+
+      - name: Prepare APK
+        run: |
+          mkdir -p out
+          cp build_src/app/build/outputs/apk/release/app-release.apk out/Awzan_v1.0.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Awzan-Android-APK
+          path: out/Awzan_v1.0.apk
+          retention-days: 90
